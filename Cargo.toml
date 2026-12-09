@@ -10,8 +10,8 @@ repository = "https://github.com/Hezric/Lineup"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"
-jsonschema = { version = "0.61", default-features = false }
-windows = { version = "0.62", features = [
+jsonschema = { version = "0.64", default-features = false }
+windows = { version = "0.101", features = [
   "Win32_Foundation", "Win32_System_Registry", "Win32_System_Com",
   "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_TaskScheduler",
   "Win32_System_Threading", "Win32_Security", "Win32_System_Environment",
