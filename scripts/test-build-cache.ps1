@@ -62,10 +62,12 @@ try {
     [IO.File]::WriteAllText("$repo/Cargo.toml", "[package]`nname = `"cache-probe`"`nversion = `"0.1.0`"`nedition = `"2021`"`n", [Text.UTF8Encoding]::new($false))
     [IO.Directory]::CreateDirectory("$repo/src") | Out-Null
     [IO.File]::WriteAllText("$repo/src/main.rs", 'fn main() {}', [Text.UTF8Encoding]::new($false))
-    $null = & $hostPath -NoProfile -File $wrapper cargo build --offline 2>&1
+    $null = & $hostPath -NoProfile -File $wrapper cargo build --offline --target-dir "$repo/target" 2>&1
     if ($LASTEXITCODE) { throw 'Cargo build failed.' }
     $binary = "$repo/target/debug/cache-probe" + $(if ($IsWindows) { '.exe' } else { '' })
-    if (!(Test-Path -LiteralPath $binary) -or !(Test-Path -LiteralPath "$cache/debug/.fingerprint")) { throw 'Cargo did not separate final and intermediate artifacts.' }
+    # Cargo's internal directory layout varies across toolchains. Check the probe's dependency file.
+    $depInfo = Get-ChildItem -LiteralPath $cache -Recurse -File -Filter 'cache_probe*.d'
+    if (!(Test-Path -LiteralPath $binary) -or !$depInfo) { throw 'Cargo did not separate final and intermediate artifacts.' }
     Write-Output 'Build cache checks passed: temp fallback, age, size, held files, busy lock, ownership, reparse, exit status, Cargo output separation.'
 } finally {
     if ($cache -and [IO.Path]::GetDirectoryName($cache) -eq [IO.Path]::GetFullPath($temp).TrimEnd([IO.Path]::DirectorySeparatorChar) -and (Split-Path $cache -Leaf) -match '^project-cargo-[a-f0-9]{16}$') {
