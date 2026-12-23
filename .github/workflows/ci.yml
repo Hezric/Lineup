@@ -79,6 +79,10 @@ jobs:
           if [[ "$BRANCH" != dependabot/* && ( "$EVENT" == pull_request || "$BRANCH" != main ) ]]; then
             [[ "$BRANCH" =~ ^(feat|fix|perf|refactor|docs|style|test|build|ci|chore|revert)/[a-z0-9]+(-[a-z0-9]+)*$ ]]
           fi
+      - name: Test product policy
+        run: python3 tools/test_product_policy.py
+      - name: Check product documentation
+        run: python3 tools/product_policy.py
       - name: Check every pushed commit
         if: github.event_name == 'push'
         env:

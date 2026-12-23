@@ -1,1 +1,4 @@
 /target/
+/.agent-state/
+/.local-state/
+/.config/truing/verdicts.json

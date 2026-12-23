@@ -1,7 +1,7 @@
 <div align="center">
   <h1>🎼 Lineup</h1>
   <p><a href="https://github.com/Hezric/Lineup/actions/workflows/ci.yml"><img src="https://github.com/Hezric/Lineup/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="https://github.com/Hezric/Lineup/releases"><img src="https://img.shields.io/github/v/release/Hezric/Lineup" alt="Release"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/Hezric/Lineup" alt="License"></a></p>
-  <p>English | <a href="README_zh-Hans.md">简体中文</a></p>
+  <p>English · <a href="README.zh-CN.md">简体中文</a></p>
   <p>Give Windows startup a little order, and your day a quieter beginning.</p>
 </div>
 
@@ -22,7 +22,7 @@ scoop bucket add zephyr https://github.com/Hezric/ScoopZephyr
 scoop install zephyr/lineup
 ```
 
-Alternatively, download the Windows x64 zip from [GitHub Releases](https://github.com/Hezric/Lineup/releases), extract it, and put `lineup.exe` on your PATH. To build from source, install Rust with rustup and the MSVC build tools, then run `pwsh -NoProfile -File scripts/with-build-cache.ps1 cargo build --release --locked`; the executable is in `target/release/`. The [project build cache](docs/features/build-cache.md) is pruned automatically before reuse. Lineup does not register itself for startup or stay resident.
+Alternatively, download the Windows x64 zip from [GitHub Releases](https://github.com/Hezric/Lineup/releases), extract it, and put `lineup.exe` on your PATH. Lineup does not register itself for startup or stay resident.
 
 ## Use with an agent
 
@@ -72,11 +72,3 @@ Review the plan before applying. Machine changes and elevated entries require an
 ## Documentation
 
 The [usage guide](docs/usage.md) covers commands, manifest fields, elevation, exit codes, and development checks. The [manifest schema](manifest.schema.json) is available for editors, and [current behavior](docs/features/startup-management.md) describes the underlying contracts.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately through the Security tab.
-
-## License
-
-[MIT](LICENSE) © Hezric

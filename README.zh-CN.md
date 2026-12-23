@@ -1,7 +1,7 @@
 <div align="center">
   <h1>🎼 Lineup</h1>
   <p><a href="https://github.com/Hezric/Lineup/actions/workflows/ci.yml"><img src="https://github.com/Hezric/Lineup/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="https://github.com/Hezric/Lineup/releases"><img src="https://img.shields.io/github/v/release/Hezric/Lineup" alt="发布版本"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/Hezric/Lineup" alt="许可证"></a></p>
-  <p><a href="README.md">English</a> | 简体中文</p>
+  <p><a href="README.md">English</a> · 简体中文</p>
   <p>让 Windows 的开机时光井然有序，也让一天从容开始。</p>
 </div>
 
@@ -22,7 +22,7 @@ scoop bucket add zephyr https://github.com/Hezric/ScoopZephyr
 scoop install zephyr/lineup
 ```
 
-也可从 [GitHub Releases](https://github.com/Hezric/Lineup/releases) 下载 Windows x64 压缩包，解压后将 `lineup.exe` 放入 PATH。若从源码构建，请安装 rustup 管理的 Rust 和 MSVC 构建工具，运行 `pwsh -NoProfile -File scripts/with-build-cache.ps1 cargo build --release --locked`；可执行文件位于 `target/release/`。[项目构建缓存](docs/features/build-cache.md) 会在复用前自动滚动清理。Lineup 不会将自身设为启动项，也不会常驻运行。
+也可从 [GitHub Releases](https://github.com/Hezric/Lineup/releases) 下载 Windows x64 压缩包，解压后将 `lineup.exe` 放入 PATH。Lineup 不会将自身设为启动项，也不会常驻运行。
 
 ## 交给智能体
 
@@ -72,11 +72,3 @@ lineup --version
 ## 文档
 
 [使用指南](docs/usage.md)介绍命令、清单字段、提权、退出码和开发检查；[清单 schema](manifest.schema.json)可供编辑器使用，[当前行为](docs/features/startup-management.md)说明底层约定。
-
-## 参与贡献
-
-参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请通过 Security 页面私密报告。
-
-## 许可证
-
-[MIT](LICENSE) © Hezric
