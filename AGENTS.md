@@ -1,4 +1,4 @@
-<!-- hezric-kit: rev=4 -->
+<!-- hezric-kit: rev=5 -->
 # Scope
 
 Lineup is a public Windows Rust product for managing startup entries. Read [the usage guide](docs/usage.md) before changing commands or manifests.

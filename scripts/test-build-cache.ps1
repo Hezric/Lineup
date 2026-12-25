@@ -6,6 +6,24 @@ $fixture = Join-Path $temp "build-cache-test-$([Guid]::NewGuid().ToString('N'))"
 $repo = Join-Path $fixture 'project'
 $hostPath = Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })
 $cache = $null
+function Remove-OwnedTree([string]$Path, [string]$Parent) {
+    if (!$Path -or ![IO.Path]::IsPathFullyQualified($Path) -or [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Path)) -ne [IO.Path]::GetFullPath($Parent).TrimEnd([IO.Path]::DirectorySeparatorChar)) { throw 'Invalid test cleanup path.' }
+    if (!(Test-Path -LiteralPath $Path)) { return }
+    $directories = [Collections.Generic.List[IO.DirectoryInfo]]::new()
+    $pending = [Collections.Generic.Stack[IO.DirectoryInfo]]::new()
+    $pending.Push([IO.DirectoryInfo]::new($Path))
+    while ($pending.Count) {
+        $directory = $pending.Pop()
+        if ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Test cleanup encountered a reparse point.' }
+        $directories.Add($directory)
+        foreach ($entry in $directory.EnumerateFileSystemInfos()) {
+            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Test cleanup encountered a reparse point.' }
+            if ($entry -is [IO.DirectoryInfo]) { $pending.Push($entry) } else { $entry.IsReadOnly = $false; $entry.Delete() }
+        }
+    }
+    $directories.Reverse()
+    foreach ($directory in $directories) { $directory.Delete() }
+}
 try {
     [IO.Directory]::CreateDirectory("$repo/scripts") | Out-Null
     $wrapper = "$repo/scripts/with-build-cache.ps1"
@@ -20,9 +38,28 @@ try {
     if ($LASTEXITCODE) { throw "First command failed: $output" }
     $cache = $output[-1].Trim()
     if ([IO.Path]::GetDirectoryName($cache) -ne [IO.Path]::GetFullPath($temp).TrimEnd([IO.Path]::DirectorySeparatorChar) -or !(Test-Path -LiteralPath "$cache/probe")) { throw 'Output did not use system temp.' }
+    [IO.Directory]::CreateDirectory("$cache/nested/deep") | Out-Null
+    [IO.File]::WriteAllText("$cache/nested/deep/readonly", 'test')
+    [IO.File]::SetAttributes("$cache/nested/deep/readonly", [IO.FileAttributes]::ReadOnly)
+    $marker = Join-Path $cache '.project-root'
+    [IO.File]::SetCreationTimeUtc($marker, [DateTime]::UtcNow.AddDays(-30))
+    $created = [IO.File]::GetCreationTimeUtc($marker)
     [IO.Directory]::SetLastWriteTimeUtc($cache, [DateTime]::UtcNow.AddDays(-8))
     $null = & $hostPath -NoProfile -File $wrapper $hostPath -NoProfile -Command 'exit 0'
     if ($LASTEXITCODE -or (Test-Path -LiteralPath "$cache/probe")) { throw 'Expired cache was not pruned.' }
+    if ((Test-Path -LiteralPath "$cache/nested") -or [IO.File]::GetCreationTimeUtc($marker) -ne $created) { throw 'Prune must preserve the ownership marker and remove read-only files.' }
+    $source = [IO.File]::ReadAllText($wrapper)
+    $needle = '            $expected = [Collections.Generic.HashSet[string]]::new($comparison)'
+    if (!$source.Contains($needle)) { throw 'Prune preflight was not found.' }
+    $injection = '            [IO.File]::WriteAllText((Join-Path $cache ''unexpected''), ''new'')' + "`n" + $needle
+    [IO.File]::WriteAllText($wrapper, $source.Replace($needle, $injection))
+    [IO.File]::WriteAllText("$cache/victim", 'keep')
+    [IO.Directory]::SetLastWriteTimeUtc($cache, [DateTime]::UtcNow.AddDays(-8))
+    $null = & $hostPath -NoProfile -File $wrapper $hostPath -NoProfile -Command 'exit 0' 2>&1
+    if (!$LASTEXITCODE -or !(Test-Path -LiteralPath "$cache/victim") -or !(Test-Path -LiteralPath $marker)) { throw 'Unexpected cache entry was not rejected before pruning.' }
+    [IO.FileInfo]::new((Join-Path $cache 'unexpected')).Delete()
+    [IO.FileInfo]::new((Join-Path $cache 'victim')).Delete()
+    [IO.File]::WriteAllText($wrapper, $source)
     # Use a tiny threshold in this disposable copy to exercise the same size branch.
     [IO.File]::WriteAllText($wrapper, [IO.File]::ReadAllText($wrapper).Replace('8GB', '128'), [Text.UTF8Encoding]::new($false))
     [IO.File]::WriteAllBytes("$cache/large", [byte[]]::new(256))
@@ -57,7 +94,11 @@ try {
         try {
             $null = & $hostPath -NoProfile -File $wrapper $hostPath -NoProfile -Command 'exit 0' 2>&1
             if (!$LASTEXITCODE -or !(Test-Path -LiteralPath "$fixture/linked")) { throw 'Linked cache was not rejected.' }
-        } finally { Remove-Item -LiteralPath "$cache/link" -Force }
+        } finally {
+            if (!$cache -or ![IO.Path]::IsPathFullyQualified($cache)) { throw 'Invalid test cache path.' }
+            $link = Join-Path $cache 'link'
+            [IO.DirectoryInfo]::new($link).Delete()
+        }
     }
     [IO.File]::WriteAllText("$repo/Cargo.toml", "[package]`nname = `"cache-probe`"`nversion = `"0.1.0`"`nedition = `"2021`"`n", [Text.UTF8Encoding]::new($false))
     [IO.Directory]::CreateDirectory("$repo/src") | Out-Null
@@ -71,8 +112,9 @@ try {
     Write-Output 'Build cache checks passed: temp fallback, age, size, held files, busy lock, ownership, reparse, exit status, Cargo output separation.'
 } finally {
     if ($cache -and [IO.Path]::GetDirectoryName($cache) -eq [IO.Path]::GetFullPath($temp).TrimEnd([IO.Path]::DirectorySeparatorChar) -and (Split-Path $cache -Leaf) -match '^project-cargo-[a-f0-9]{16}$') {
-        if (Test-Path -LiteralPath $cache) { Remove-Item -LiteralPath $cache -Recurse -Force }
-        if (Test-Path -LiteralPath "$cache.lock") { Remove-Item -LiteralPath "$cache.lock" -Force }
+        Remove-OwnedTree $cache $temp
+        $lockPath = "$cache.lock"
+        if (Test-Path -LiteralPath $lockPath) { [IO.FileInfo]::new($lockPath).Delete() }
     }
-    if ([IO.Path]::GetDirectoryName($fixture) -eq [IO.Path]::GetFullPath($temp).TrimEnd([IO.Path]::DirectorySeparatorChar)) { Remove-Item -LiteralPath $fixture -Recurse -Force }
+    Remove-OwnedTree $fixture $temp
 }

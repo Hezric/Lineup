@@ -13,9 +13,10 @@ Only Cargo intermediate output moves there through `CARGO_BUILD_BUILD_DIR`;
 final binaries, examples and packages retain their normal `target/` locations.
 Use a current stable Rust toolchain and PowerShell 7.
 
-Before each command, the entry removes its own previous cache when it exceeds
+Before each command, the entry prunes its own cache contents when it exceeds
 8 GiB or has not been used for seven days. The current command may exceed that
-size until the next invocation. A lock serializes this checkout's wrapped commands;
+size until the next invocation. Pruning preserves the cache root and ownership marker.
+A lock serializes this checkout's wrapped commands;
 a busy cache, ownership mismatch or reparse point stops the command without
 pruning. Each checkout owns its cleanup; no machine-wide service is installed.
 A dormant checkout is pruned when next used, not by a background timer.

@@ -32,8 +32,10 @@ foreach ($candidate in $candidates) {
 if (!$lock) { throw 'No writable system temp is available, or the project cache is busy.' }
 $previous = $env:CARGO_BUILD_BUILD_DIR
 $location = Get-Location
+$comparison = if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }
 try {
     $files = [Collections.Generic.List[IO.FileInfo]]::new()
+    $directories = [Collections.Generic.List[IO.DirectoryInfo]]::new()
     if (Test-Path -LiteralPath $cache) {
         if ((Get-Item -LiteralPath $cache -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Cache is a reparse point.' }
         $pending = [Collections.Generic.Stack[string]]::new()
@@ -41,7 +43,7 @@ try {
         while ($pending.Count) {
             foreach ($entry in [IO.DirectoryInfo]::new($pending.Pop()).EnumerateFileSystemInfos()) {
                 if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Cache contains a reparse point: $($entry.FullName)" }
-                if ($entry -is [IO.DirectoryInfo]) { $pending.Push($entry.FullName) } else { $files.Add($entry) }
+                if ($entry -is [IO.DirectoryInfo]) { $directories.Add($entry); $pending.Push($entry.FullName) } else { $files.Add($entry) }
             }
         }
         if (!(Test-Path -LiteralPath "$cache/.project-root") -or [IO.File]::ReadAllText("$cache/.project-root") -ne $identity) { throw 'Cache ownership does not match this checkout.' }
@@ -51,7 +53,32 @@ try {
                 $held = [IO.File]::Open($file.FullName, 'Open', 'Read', 'None')
                 $held.Dispose()
             }
-            Remove-Item -LiteralPath $cache -Recurse -Force
+            $expected = [Collections.Generic.HashSet[string]]::new($comparison)
+            foreach ($file in $files) { $null = $expected.Add($file.FullName) }
+            foreach ($directory in $directories) { $null = $expected.Add($directory.FullName) }
+            foreach ($directory in (@([IO.DirectoryInfo]::new($cache)) + $directories.ToArray())) {
+                $directory.Refresh()
+                if (!$directory.Exists -or ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Cache directory changed during pruning.' }
+                foreach ($entry in $directory.EnumerateFileSystemInfos()) {
+                    if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -or !$expected.Remove($entry.FullName)) { throw 'Cache contains unexpected entries.' }
+                }
+            }
+            if ($expected.Count) { throw 'Cache entries changed during pruning.' }
+            foreach ($file in $files) {
+                if ($comparison.Equals($file.FullName, (Join-Path $cache '.project-root'))) { continue }
+                $file.Refresh()
+                if (!$file.Exists -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Cache file changed during pruning.' }
+                $file.IsReadOnly = $false
+                $file.Delete()
+            }
+            $directories.Reverse()
+            foreach ($directory in $directories) {
+                $directory.Refresh()
+                if (!$directory.Exists -or ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Cache directory changed during pruning.' }
+                $directory.Delete()
+            }
+            $remaining = @([IO.DirectoryInfo]::new($cache).EnumerateFileSystemInfos())
+            if ($remaining.Count -ne 1 -or !$comparison.Equals($remaining[0].Name, '.project-root') -or ($remaining[0].Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Cache contains unexpected entries.' }
             Write-Host "Pruned project build cache ($bytes bytes)."
         }
     }
