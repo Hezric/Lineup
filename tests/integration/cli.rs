@@ -23,7 +23,24 @@ fn stdin_toml_uses_manifest_validation() {
     assert_eq!(value["problems"][0]["path"], "/entries/0/name");
 }
 
+struct EmptyBackend;
+impl lineup::Backend for EmptyBackend {
+    fn inventory(&self) -> Result<lineup::Inventory, String> {
+        Ok(lineup::Inventory::default())
+    }
+    fn target_exists(&self, _: &str) -> bool {
+        true
+    }
+}
+
 fn input(args: &[&str], raw: impl AsRef<[u8]>) -> (i32, Value) {
+    let args: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
+    let (value, code) =
+        lineup::cli::execute_with_stdin_and_backend(&args, raw.as_ref(), || Ok(EmptyBackend));
+    (code, value)
+}
+
+fn spawn_input(args: &[&str], raw: impl AsRef<[u8]>) -> (i32, Value) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_lineup"))
         .args(args)
         .stdin(Stdio::piped())
@@ -120,6 +137,14 @@ fn single_entry_options_share_manifest_field_validation() {
 
 #[test]
 fn every_help_and_input_failure_is_one_json_document() {
+    for (args, expected) in [(vec!["--version"], 0), (vec!["invalid"], 2)] {
+        let output = Command::new(env!("CARGO_BIN_EXE_lineup"))
+            .args(&args)
+            .output()
+            .unwrap();
+        let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(output.status.code(), Some(expected), "{args:?}: {value}");
+    }
     for args in [
         vec![],
         vec!["--help"],
@@ -129,32 +154,25 @@ fn every_help_and_input_failure_is_one_json_document() {
         vec!["plan", "--manifest", "does-not-exist.json"],
         vec!["apply", "--manifest", "tests/fixtures/invalid.json"],
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_lineup"))
-            .args(&args)
-            .output()
-            .unwrap();
-        let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let (code, value) = input(&args, "");
         let expected = if args.is_empty() || args[0].starts_with("--") {
             0
         } else {
             2
         };
-        assert_eq!(output.status.code(), Some(expected), "{args:?}: {value}");
+        assert_eq!(code, expected, "{args:?}: {value}");
     }
     for command in ["list", "check", "plan", "apply", "remove", "run", "schema"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_lineup"))
-            .args([command, "--help"])
-            .output()
-            .unwrap();
-        let value: Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert!(output.status.success());
+        let (code, value) = input(&[command, "--help"], "");
+        assert_eq!(code, 0);
         assert!(value["help"].as_str().unwrap().contains("Exit codes"));
     }
 }
 
 #[test]
 fn published_schema_cannot_drift_from_rust_types() {
-    let published: Value = serde_json::from_str(include_str!("../manifest.schema.json")).unwrap();
+    let published: Value =
+        serde_json::from_str(include_str!("../../manifest.schema.json")).unwrap();
     assert_eq!(
         published,
         lineup::management::schema(),
@@ -222,7 +240,7 @@ fn malformed_json_and_non_utf8_stdin_are_json_failures() {
     assert_eq!(code, 2);
     assert_eq!(value["ok"], false);
     assert_eq!(value["problems"][0]["path"], "");
-    let (code, value) = input(&["plan", "--manifest", "-"], [0xff, 0xfe]);
+    let (code, value) = spawn_input(&["plan", "--manifest", "-"], [0xff, 0xfe]);
     assert_eq!(code, 2);
     assert_eq!(value["ok"], false);
     assert!(value["error"].as_str().unwrap().contains("UTF-8"));

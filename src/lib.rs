@@ -1,6 +1,8 @@
 //! JSON-first startup inventory and management. Windows access stays behind `Backend`.
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+#[doc(hidden)]
+pub mod cli;
 pub mod management;
 
 #[cfg(windows)]

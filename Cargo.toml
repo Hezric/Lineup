@@ -6,6 +6,14 @@ description = "A JSON-first Windows startup manager"
 license = "MIT"
 repository = "https://github.com/Hezric/Lineup"
 
+[lib]
+doctest = false
+
+[[bin]]
+name = "lineup"
+path = "src/main.rs"
+test = false
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
