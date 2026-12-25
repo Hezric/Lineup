@@ -54,24 +54,16 @@ pub struct Problem {
 pub fn schema() -> serde_json::Value {
     serde_json::to_value(schemars::schema_for!(Manifest)).expect("schema serializes")
 }
-pub fn parse_manifest(raw: &str) -> Result<Manifest, Vec<Problem>> {
-    let raw = raw.strip_prefix('\u{feff}').unwrap_or(raw);
-    let value: serde_json::Value = if raw.trim_start().starts_with('{') {
-        serde_json::from_str(raw).map_err(|e| e.to_string())
-    } else {
-        toml::from_str::<toml::Value>(raw)
-            .map_err(|e| e.to_string())
-            .and_then(|v| serde_json::to_value(v).map_err(|e| e.to_string()))
-    }
-    .map_err(|e| {
-        vec![Problem {
-            path: String::new(),
-            reason: e.to_string(),
-        }]
-    })?;
-    let validator = jsonschema::validator_for(&schema()).expect("generated schema is valid");
-    let mut problems: Vec<_> = validator
-        .iter_errors(&value)
+static VALIDATOR: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+
+fn validator() -> &'static jsonschema::Validator {
+    VALIDATOR
+        .get_or_init(|| jsonschema::validator_for(&schema()).expect("generated schema is valid"))
+}
+
+fn validate_value(value: &serde_json::Value) -> Result<(), Vec<Problem>> {
+    let mut problems: Vec<_> = validator()
+        .iter_errors(value)
         .map(|error| Problem {
             path: error.instance_path().to_string(),
             reason: error.to_string(),
@@ -94,9 +86,29 @@ pub fn parse_manifest(raw: &str) -> Result<Manifest, Vec<Problem>> {
             }
         }
     }
-    if !problems.is_empty() {
-        return Err(problems);
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(problems)
     }
+}
+
+pub fn parse_manifest(raw: &str) -> Result<Manifest, Vec<Problem>> {
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(raw);
+    let value: serde_json::Value = if raw.trim_start().starts_with('{') {
+        serde_json::from_str(raw).map_err(|e| e.to_string())
+    } else {
+        toml::from_str::<toml::Value>(raw)
+            .map_err(|e| e.to_string())
+            .and_then(|v| serde_json::to_value(v).map_err(|e| e.to_string()))
+    }
+    .map_err(|e| {
+        vec![Problem {
+            path: String::new(),
+            reason: e.to_string(),
+        }]
+    })?;
+    validate_value(&value)?;
     serde_json::from_value(value).map_err(|e| {
         vec![Problem {
             path: String::new(),
@@ -211,7 +223,8 @@ fn ensure_inventory(
 }
 
 pub fn plan(backend: &impl Backend, manifest: &Manifest) -> Result<Plan, String> {
-    parse_manifest(&serde_json::to_string(manifest).map_err(|e| e.to_string())?)
+    let value = serde_json::to_value(manifest).map_err(|e| e.to_string())?;
+    validate_value(&value)
         .map_err(|errors| serde_json::to_string(&errors).expect("problems serialize"))?;
     let inventory = backend.inventory()?;
     ensure_inventory(&inventory, |warning| {

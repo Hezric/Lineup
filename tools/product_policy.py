@@ -104,6 +104,34 @@ def parse(path):
     return text, Links(visible)
 
 
+def _local_state_ignored_in_gitignore(root):
+    gitignore = root / ".gitignore"
+    if not gitignore.is_file():
+        return False
+    lines = [
+        line.strip()
+        for line in gitignore.read_text(encoding="utf8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    return any(
+        line in {".local-state", ".local-state/", "/.local-state", "/.local-state/"}
+        for line in lines
+    ) and not any(line.startswith("!") and ".local-state" in line for line in lines)
+
+
+def _local_state_ignored(root):
+    if _local_state_ignored_in_gitignore(root):
+        return True
+    return (
+        subprocess.run(
+            ["git", "check-ignore", "-q", ".local-state/probe"],
+            cwd=root,
+            stderr=subprocess.DEVNULL,
+        ).returncode
+        == 0
+    )
+
+
 def documents(root, package, private):
     root = root.resolve()
     pair = "readme-bilingual-pair"
@@ -112,14 +140,24 @@ def documents(root, package, private):
     privacy = "readme-hygiene-and-privacy"
     readmes = [root / "README.md", root / "README.zh-CN.md"]
     require(all(p.is_file() for p in readmes), offline if package else pair, root)
+    tracked_md = []
     if not package:
         dependabot(root / ".github/dependabot.yml")
+        ls_args = ["git", "ls-files", "-z", "--", "*.md"]
         if not private:
-            ignored = subprocess.run(
-                ["git", "check-ignore", "-q", ".local-state/probe"]
+            ls_args.append(".local-state/")
+        listed = [
+            name
+            for name in subprocess.check_output(ls_args, cwd=root).decode().split("\0")
+            if name
+        ]
+        if not private:
+            tracked_local = any(
+                name == ".local-state" or name.startswith(".local-state/")
+                for name in listed
             )
-            tracked = subprocess.check_output(["git", "ls-files", ".local-state/"])
-            require(ignored.returncode == 0 and not tracked, privacy, ".local-state/")
+            require(_local_state_ignored(root) and not tracked_local, privacy, ".local-state/")
+        tracked_md = [name for name in listed if name.endswith(".md")]
     docs = {p: parse(p) for p in readmes}
     for i, p in enumerate(readmes):
         text, links = docs[p]
@@ -171,19 +209,16 @@ def documents(root, package, private):
             )
     paths = list(readmes)
     if not package:
-        tracked = (
-            subprocess.check_output(["git", "ls-files", "-z", "*.md"])
-            .decode()
-            .split("\0")
-        )
-        paths += [root / name for name in tracked if name and root / name not in docs]
+        paths += [root / name for name in tracked_md if root / name not in docs]
         if (root / "AGENTS.md").exists() and root / "AGENTS.md" not in paths:
             paths.append(root / "AGENTS.md")
     screenshots = {p: set() for p in readmes}
     for p in paths:
         if not p.is_file():
             continue
-        links = docs[p][1] if p in docs else parse(p)[1]
+        if p not in docs:
+            docs[p] = parse(p)
+        links = docs[p][1]
         for image, alt, url in links.refs:
             u = urlsplit(url)
             if image and p in readmes:
@@ -219,7 +254,9 @@ def documents(root, package, private):
                 if target.stem.endswith("." + locale):
                     screenshots[p].add(target.stem.removesuffix("." + locale))
             if u.fragment and target.suffix.lower() == ".md":
-                anchors = (docs[target] if target in docs else parse(target))[1].anchors
+                if target not in docs:
+                    docs[target] = parse(target)
+                anchors = docs[target][1].anchors
                 require(unquote(u.fragment) in anchors, offline, url)
 
     require(

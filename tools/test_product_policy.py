@@ -38,6 +38,16 @@ updates:
                 with self.subTest(bad=bad), self.assertRaises(SystemExit):
                     policy.dependabot(path)
 
+    def test_local_state_gitignore_fast_path(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / ".gitignore").write_text("/.local-state/\n", encoding="utf8")
+            self.assertTrue(policy._local_state_ignored_in_gitignore(root))
+            (root / ".gitignore").write_text(
+                "/.local-state/\n!/.local-state/probe\n", encoding="utf8"
+            )
+            self.assertFalse(policy._local_state_ignored_in_gitignore(root))
+
 
 if __name__ == "__main__":
     main()
