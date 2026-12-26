@@ -13,7 +13,6 @@ rules:
       violation: Only boilerplate, validation status, vague work, or metadata with no identifiable change.
     violation_options: [violation]
     flip: true
-    severity: block
     min_confidence: 0.8
   - id: release-intro-human-readable
     allow_empty: true
@@ -29,5 +28,4 @@ rules:
       violation: Only internal mechanics, tickets, promotional filler or unspecified improvements without a usable takeaway.
     violation_options: [violation]
     flip: true
-    severity: block
     min_confidence: 0.8

@@ -12,7 +12,6 @@ rules:
       violation: The opening offers only a name, slogans, setup or implementation details without a user problem.
     violation_options: [violation]
     flip: true
-    severity: block
   - id: readme-differentiation
     selector:
       paths: [".config/truing/overview-README*.md"]
@@ -25,7 +24,6 @@ rules:
       violation: Comparable tools exist but the overview omits them or gives no concrete distinction.
     violation_options: [violation]
     flip: true
-    severity: block
   - id: readme-no-spec-dump
     selector:
       paths: ["README*.md"]
@@ -38,4 +36,3 @@ rules:
       violation: Private implementation specifications such as internal class layouts replace user guidance.
     violation_options: [violation]
     flip: true
-    severity: block

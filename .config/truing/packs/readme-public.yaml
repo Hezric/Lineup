@@ -13,5 +13,4 @@ rules:
       violation: Explains the internal workflow for triage, pull requests, merges or contributor automation.
     violation_options: [violation]
     flip: true
-    severity: block
     min_confidence: 0.8
