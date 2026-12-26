@@ -5,21 +5,11 @@ use std::process::Stdio;
 
 #[test]
 fn stdin_toml_uses_manifest_validation() {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lineup"))
-        .args(["plan", "--manifest", "-"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(b"schemaVersion = 1\n[[entries]]\nname = 'bad/name'\npath = 'C:\\app.exe'\n")
-        .unwrap();
-    let output = child.wait_with_output().unwrap();
-    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(output.status.code(), Some(2));
+    let (code, value) = spawn_input(
+        &["plan", "--manifest", "-"],
+        "schemaVersion = 1\n[[entries]]\nname = 'bad/name'\npath = 'C:\\app.exe'\n",
+    );
+    assert_eq!(code, 2);
     assert_eq!(value["problems"][0]["path"], "/entries/0/name");
 }
 
@@ -62,7 +52,11 @@ fn manifest_formats_and_argument_validation() {
         " \n{\"schemaVersion\":1,\"entries\":[{\"name\":\"example\",\"path\":\"C:\\\\app.exe\"}]}",
     ] {
         let (code, value) = input(&["plan", "--manifest", "-"], raw);
-        assert_ne!(code, 2, "{value}");
+        assert_eq!(code, 0, "{value}");
+        let entry = &value["plan"]["entries"][0];
+        assert_eq!(entry["action"], "create");
+        assert_eq!(entry["name"], "example");
+        assert_eq!(entry["desired"]["path"], "C:\\app.exe");
     }
     let (code, value) = input(
         &["plan", "--manifest", "-"],
@@ -91,14 +85,14 @@ fn manifest_formats_and_argument_validation() {
     assert_eq!(code, 2);
     assert_eq!(value["problems"][0]["path"], "/entries/0/name");
     let (code, value) = input(&["plan", "--name", "example", "--path", "C:\\app.exe"], "");
-    assert_ne!(code, 2, "{value}");
-    if code == 0 {
-        let desired = &value["plan"]["entries"][0]["desired"];
-        assert_eq!(desired["scope"], "user");
-        assert_eq!(desired["arguments"], "");
-        assert_eq!(desired["enabled"], true);
-        assert_eq!(desired["elevated"], false);
-    }
+    assert_eq!(code, 0, "{value}");
+    let entry = &value["plan"]["entries"][0];
+    assert_eq!(entry["action"], "create");
+    let desired = &entry["desired"];
+    assert_eq!(desired["scope"], "user");
+    assert_eq!(desired["arguments"], "");
+    assert_eq!(desired["enabled"], true);
+    assert_eq!(desired["elevated"], false);
 }
 
 #[test]
