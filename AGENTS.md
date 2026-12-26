@@ -9,11 +9,11 @@ Start with [README](README.md). Before changing startup behavior read [current b
 
 ## Verification
 
-After fetching dependencies run `cargo test -j 2 --locked`, `cargo build --release --locked`, `python3 tools/test_product_policy.py` and `python3 tools/product_policy.py` offline from a Git checkout. Run local Cargo commands through `pwsh -NoProfile -File scripts/with-build-cache.ps1 <tool> <arguments>`. Run `truing validate .` locally and `truing run .` before landing. Keep `.config/truing/rubric.yaml` synchronized with the tracked packs.
+After fetching dependencies run `cargo test -j 2 --locked`, `cargo build --release --locked`, `python3 tools/test_product_policy.py` and `python3 tools/product_policy.py` offline from a Git checkout. Run local Cargo commands through `pwsh -NoProfile -File scripts/with-build-cache.ps1 <tool> <arguments>`. Run `truing validate .` locally and `truing run .` before landing.
 
 ## Capability contracts
 
-Update the corresponding `docs/features/` contract and tests together. Machine changes and elevated entries require an administrator token; Lineup does not prompt for elevation. A failed apply can leave an entry partially changed, so inspect its JSON report before retrying.
+Update the corresponding `docs/features/` contract and tests together. Lineup does not prompt for elevation. A failed apply can leave an entry partially changed, so inspect its JSON report before retrying.
 
 ## Public collaboration
 

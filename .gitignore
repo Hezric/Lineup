@@ -2,3 +2,4 @@
 /.agent-state/
 /.local-state/
 /.config/truing/verdicts.json
+/.config/truing/overview-README*.md

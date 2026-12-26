@@ -5,7 +5,7 @@
   <p>Give Windows startup a little order, and your day a quieter beginning.</p>
 </div>
 
-Lineup helps scripts and coding agents tend the programs Windows starts. Describe the entries you want in TOML or JSON, see the plan, and apply it when you are ready. Every invocation returns JSON.
+Hunting down a program that starts twice can mean checking several places in Windows. Task Manager lets you disable startup apps one at a time. Lineup lets scripts and coding agents plan changes across registry entries, startup folders and scheduled tasks together. Describe the entries you want in TOML or JSON, see the plan, and apply it when you are ready. Every invocation returns JSON.
 
 ## Features
 
