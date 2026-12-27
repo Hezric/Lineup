@@ -104,34 +104,6 @@ def parse(path):
     return text, Links(visible)
 
 
-def _local_state_ignored_in_gitignore(root):
-    gitignore = root / ".gitignore"
-    if not gitignore.is_file():
-        return False
-    lines = [
-        line.strip()
-        for line in gitignore.read_text(encoding="utf8").splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    ]
-    return any(
-        line in {".local-state", ".local-state/", "/.local-state", "/.local-state/"}
-        for line in lines
-    ) and not any(line.startswith("!") and ".local-state" in line for line in lines)
-
-
-def _local_state_ignored(root):
-    if _local_state_ignored_in_gitignore(root):
-        return True
-    return (
-        subprocess.run(
-            ["git", "check-ignore", "-q", ".local-state/probe"],
-            cwd=root,
-            stderr=subprocess.DEVNULL,
-        ).returncode
-        == 0
-    )
-
-
 def documents(root, package, private):
     root = root.resolve()
     pair = "readme-bilingual-pair"
@@ -153,20 +125,20 @@ def documents(root, package, private):
                 intro = re.split(r"(?m)^## ", path.read_text(encoding="utf8"), maxsplit=1)[0]
                 lines = [line for line in intro.splitlines() if line.strip() and not line.lstrip().startswith("<")]
                 (rules / ("overview-" + path.name)).write_text("\n".join(lines), encoding="utf8")
-        ls_args = ["git", "ls-files", "-z", "--", "*.md"]
-        if not private:
-            ls_args.append(".local-state/")
+        patterns = ["*.md"] if private else [".local-state/", ".agent-state/", "*.md"]
         listed = [
             name
-            for name in subprocess.check_output(ls_args, cwd=root).decode().split("\0")
+            for name in subprocess.check_output(
+                ["git", "ls-files", "-z", "--", *patterns], cwd=root
+            ).decode().split("\0")
             if name
         ]
         if not private:
             tracked_local = any(
-                name == ".local-state" or name.startswith(".local-state/")
+                name.split("/", 1)[0] in {".local-state", ".agent-state"}
                 for name in listed
             )
-            require(_local_state_ignored(root) and not tracked_local, privacy, ".local-state/")
+            require(not tracked_local, privacy, "checkout-local state")
         tracked_md = [name for name in listed if name.endswith(".md")]
     docs = {p: parse(p) for p in readmes}
     for i, p in enumerate(readmes):

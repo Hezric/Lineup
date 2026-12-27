@@ -1,3 +1,4 @@
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
@@ -38,15 +39,24 @@ updates:
                 with self.subTest(bad=bad), self.assertRaises(SystemExit):
                     policy.dependabot(path)
 
-    def test_local_state_gitignore_fast_path(self):
+    def test_tracked_checkout_state_is_rejected(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
-            (root / ".gitignore").write_text("/.local-state/\n", encoding="utf8")
-            self.assertTrue(policy._local_state_ignored_in_gitignore(root))
-            (root / ".gitignore").write_text(
-                "/.local-state/\n!/.local-state/probe\n", encoding="utf8"
+            (root / "README.md").write_text(
+                "# Demo\n\n[\u7b80\u4f53\u4e2d\u6587](README.zh-CN.md)\n", encoding="utf8"
             )
-            self.assertFalse(policy._local_state_ignored_in_gitignore(root))
+            (root / "README.zh-CN.md").write_text(
+                "# \u6f14\u793a\n\n[English](README.md)\n", encoding="utf8"
+            )
+            (root / ".local-state").mkdir()
+            (root / ".local-state/probe").write_text("private\n", encoding="utf8")
+            subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
+            subprocess.run(
+                ["git", "-C", str(root), "add", "README.md", "README.zh-CN.md", ".local-state/probe"],
+                check=True,
+            )
+            with self.assertRaisesRegex(SystemExit, "readme-hygiene-and-privacy"):
+                policy.documents(root, False, False)
 
 
 if __name__ == "__main__":
