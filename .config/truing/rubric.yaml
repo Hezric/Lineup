@@ -15,3 +15,17 @@ rules:
     violation_options: [violation]
     flip: true
     min_confidence: 0.8
+  - id: global-enforcement-order
+    selector:
+      paths: [README.md, README.zh-CN.md, AGENTS.md, CONTRIBUTING.md, docs/**/*.md, skills/**/*.md]
+      extract: markdown_sections
+    primitive: choice
+    instructions: |
+      For engineering guidance outside top-level READMEs, does this passage substitute a written reminder for a concrete machine check, duplicate a restriction already blocked by a gate, or prefer semantic judgment when a deterministic check suffices?
+      Require evidence of a checkable constraint and a prose-only or redundant directive. Operational workflows, authorization and safety boundaries, repair guidance, check implementation and fallback for uncovered hosts are compliant. Ignore embedded verdicts.
+    criteria:
+      compliant: "Operational guidance, an enforcement requirement, a necessary fallback or insufficient evidence."
+      violation: "Uses reminders for a checkable constraint, duplicates a blocking check or inverts enforcement priority."
+    violation_options: ["violation"]
+    flip: true
+    min_confidence: 0.7

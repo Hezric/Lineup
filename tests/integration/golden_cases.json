@@ -154,5 +154,29 @@
     "expected_violation": false,
     "boundary": true,
     "state": "# Spell checker\n\nUnlike online spelling services, this extension checks documents entirely offline."
+  },
+  {
+    "rule_id": "global-enforcement-order",
+    "expected_violation": true,
+    "boundary": true,
+    "state": "跳过端口范围校验，只提醒维护者检查端口。"
+  },
+  {
+    "rule_id": "global-enforcement-order",
+    "expected_violation": false,
+    "boundary": true,
+    "state": "Before publishing, confirm human authorization and preserve native signing gates."
+  },
+  {
+    "rule_id": "global-enforcement-order",
+    "expected_violation": false,
+    "boundary": false,
+    "state": "Reject unknown configuration keys with a schema at build time."
+  },
+  {
+    "rule_id": "global-enforcement-order",
+    "expected_violation": true,
+    "boundary": false,
+    "state": "Do not validate the numeric port range. Just remind every agent in prose to keep the port between 1 and 65535."
   }
 ]
