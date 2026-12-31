@@ -6,13 +6,6 @@
 </div>
 
 Hunting down a program that starts twice can mean checking several places in Windows. Task Manager lets you disable startup apps one at a time. Lineup lets scripts and coding agents plan changes across registry entries, startup folders and scheduled tasks together. Describe the entries you want in TOML or JSON, see the plan, and apply it when you are ready. Every invocation returns JSON.
-
-## Features
-
-- Inspect startup entries and check for missing targets and duplicates.
-- Plan and apply a manifest, or remove and run individual entries.
-- Manage current-user and machine entries, including delayed and elevated tasks.
-
 ## Install
 
 On Windows 11 x64, install from the [ScoopZephyr bucket](https://github.com/Hezric/ScoopZephyr):
@@ -40,35 +33,26 @@ skills CLI, https://github.com/vercel-labs/skills; Node.js 22.20+). Verify the
 installed SKILL.md, then use the skill to inspect startup without changing it.
 ```
 
-## Quick start
+## Preview a change
 
-Save a manifest as `startup.toml`:
+A shortcut in the Windows Startup folder takes effect at the next sign-in. Lineup lets you preview the change first. Save this Notepad example as `startup.toml`.
 
 ```toml
 schemaVersion = 1
 
 [[entries]]
 name = 'example'
-path = '%SystemRoot%\System32\notepad.exe' # Windows path
+path = '%SystemRoot%\System32\notepad.exe'
 ```
 
 ```powershell
 lineup list
 lineup check
 lineup plan --manifest startup.toml
-lineup apply --manifest startup.toml
-lineup plan --name example --path '%SystemRoot%\System32\notepad.exe' --delay 30
-Get-Content -Raw startup.toml | lineup plan --manifest -
-lineup remove example
-lineup run example
-lineup schema
-lineup --help
-lineup list --help
-lineup --version
 ```
 
-Review the plan before applying. Machine changes and elevated entries require an administrator token; Lineup does not prompt for elevation. A failed apply can leave an entry partially changed, so inspect its JSON report before retrying.
+Review the JSON plan. To make the change, run `lineup apply --manifest startup.toml`. Machine entries and elevated tasks require an administrator token. Lineup never prompts for elevation. If an apply fails, inspect the report before retrying because some entries may already have changed.
 
-## Documentation
-
-The [usage guide](docs/usage.md) covers commands, manifest fields, elevation, exit codes, and development checks. The [manifest schema](manifest.schema.json) is available for editors, and [current behavior](docs/features/startup-management.md) describes the underlying contracts.
+- [Commands, elevation and exit codes](docs/usage.md)
+- [Manifest schema for editors](manifest.schema.json)
+- [Startup management contracts](docs/features/startup-management.md)

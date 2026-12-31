@@ -1,5 +1,7 @@
-<!-- hezric-kit: rev=5 -->
+<!-- hezric-kit: rev=9 -->
 # Scope
+
+GitHub hosts the canonical public product repository at Hezric/Lineup.
 
 Lineup is a public Windows Rust product for managing startup entries. Read [the usage guide](docs/usage.md) before changing commands or manifests.
 
@@ -16,6 +18,8 @@ After fetching dependencies run `cargo test -j 2 --locked`, `cargo build --relea
 Update the corresponding `docs/features/` contract and tests together. Lineup does not prompt for elevation. A failed apply can leave an entry partially changed, so inspect its JSON report before retrying.
 
 ## Public collaboration
+
+Obtain a one-time PIN before opening a public issue, pull request or discussion. Sign commits and release tags with SSH. Direct updates to linear main require verified signatures and green checks for the exact commit.
 
 Public source, issues, PRs, commits, and documentation are English; `README.zh-CN.md` is the synchronized Chinese version of authoritative `README.md`, phrased natively rather than translated literally. The README and the GitHub About description keep a literary, humane voice; commands, options, and facts stay exact.
 

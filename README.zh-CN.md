@@ -6,13 +6,6 @@
 </div>
 
 程序开机时启动了两次，往往要翻好几处才能找到原因。任务管理器可以逐项禁用启动应用，Lineup 则让脚本和编程代理一次规划注册表、启动文件夹和计划任务里的改动。用 TOML 或 JSON 写下期望的状态，先查看计划，再从容应用。每次调用都会返回 JSON。
-
-## 功能
-
-- 查看启动项，检查失效目标与重复程序。
-- 预览并应用清单，也可单独移除或运行启动项。
-- 管理当前用户和全局启动项，包括延迟与提权任务。
-
 ## 安装
 
 在 Windows 11 x64 上，通过 [ScoopZephyr bucket](https://github.com/Hezric/ScoopZephyr) 安装：
@@ -40,35 +33,26 @@ https://github.com/vercel-labs/skills；需要 Node.js 22.20+）。检查安装�
 SKILL.md，再按技能指引查看启动项，暂不做任何修改。
 ```
 
-## 快速开始
+## 预览改动
 
-将清单保存为 `startup.toml`：
+把快捷方式放进 Windows 启动文件夹，下次登录时它就会生效。Lineup 可以在写入前预览改动。用记事本试一试，将下面的清单保存为 `startup.toml`。
 
 ```toml
 schemaVersion = 1
 
 [[entries]]
 name = 'example'
-path = '%SystemRoot%\System32\notepad.exe' # Windows 路径
+path = '%SystemRoot%\System32\notepad.exe'
 ```
 
 ```powershell
 lineup list
 lineup check
 lineup plan --manifest startup.toml
-lineup apply --manifest startup.toml
-lineup plan --name example --path '%SystemRoot%\System32\notepad.exe' --delay 30
-Get-Content -Raw startup.toml | lineup plan --manifest -
-lineup remove example
-lineup run example
-lineup schema
-lineup --help
-lineup list --help
-lineup --version
 ```
 
-应用前请先检查计划。修改全局启动项或提权任务需要管理员令牌；Lineup 不会自行请求提权。应用失败时，启动项可能已部分改变，请检查 JSON 报告后再重试。
+核对 JSON 计划后，运行 `lineup apply --manifest startup.toml` 即可应用。全局启动项和提权任务需要管理员令牌，Lineup 不会主动请求提权。如果应用失败，部分启动项可能已经改变，请先检查报告再重试。
 
-## 文档
-
-[使用指南](docs/usage.md)介绍命令、清单字段、提权、退出码和开发检查；[清单 schema](manifest.schema.json)可供编辑器使用，[当前行为](docs/features/startup-management.md)说明底层约定。
+- [命令、提权与退出码](docs/usage.md)
+- [编辑器使用的清单格式](manifest.schema.json)
+- [启动项管理约定](docs/features/startup-management.md)
